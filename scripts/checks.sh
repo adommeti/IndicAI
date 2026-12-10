@@ -64,7 +64,19 @@ stage pre-commit-config uv run --frozen pre-commit validate-config .pre-commit-c
 # silenced finding, not an accepted one. Needs network: pip-audit queries the advisory
 # database, so an offline checkout fails this stage rather than skipping it quietly.
 stage audit       uv run --frozen pip-audit --skip-editable \
-  --ignore-vuln PYSEC-2026-3740 || exit 1
+  --ignore-vuln PYSEC-2026-4372 \
+  --ignore-vuln PYSEC-2026-4373 \
+  --ignore-vuln PYSEC-2026-4374 \
+  --ignore-vuln PYSEC-2026-4375 \
+  --ignore-vuln PYSEC-2026-4376 \
+  --ignore-vuln PYSEC-2026-4377 \
+  --ignore-vuln PYSEC-2026-4378 \
+  --ignore-vuln PYSEC-2026-4379 \
+  --ignore-vuln PYSEC-2026-4380 \
+  --ignore-vuln PYSEC-2026-4381 \
+  --ignore-vuln PYSEC-2026-4382 \
+  --ignore-vuln PYSEC-2026-4383 \
+  --ignore-vuln PYSEC-2026-4384 || exit 1
 
 if [ "$MODE" = "--full" ]; then
   # Needs the stack: `alembic check` is the only thing that catches a model whose

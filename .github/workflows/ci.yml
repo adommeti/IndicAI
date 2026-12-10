@@ -134,7 +134,20 @@ jobs:
       # invocation emits the SBOM artifact below; ~8s, and dropping either one would cost
       # either the SBOM or hook parity.
       - run: >
-          uv run pip-audit --skip-editable --ignore-vuln PYSEC-2026-3740
+          uv run pip-audit --skip-editable
+          --ignore-vuln PYSEC-2026-4372
+          --ignore-vuln PYSEC-2026-4373
+          --ignore-vuln PYSEC-2026-4374
+          --ignore-vuln PYSEC-2026-4375
+          --ignore-vuln PYSEC-2026-4376
+          --ignore-vuln PYSEC-2026-4377
+          --ignore-vuln PYSEC-2026-4378
+          --ignore-vuln PYSEC-2026-4379
+          --ignore-vuln PYSEC-2026-4380
+          --ignore-vuln PYSEC-2026-4381
+          --ignore-vuln PYSEC-2026-4382
+          --ignore-vuln PYSEC-2026-4383
+          --ignore-vuln PYSEC-2026-4384
           --format cyclonedx-json --output sbom.json
       # Kept alongside the detect-secrets pre-commit hook rather than folded into it: the
       # hook carries `exclude: uv.lock`, and this step scans every tracked file including

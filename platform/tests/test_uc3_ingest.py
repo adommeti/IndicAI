@@ -254,7 +254,8 @@ async def test_an_object_store_uri_never_reaches_the_adapter() -> None:
     minio = FakeMinio(["recordings/one.wav"])
     with storage.fetch_object(minio, "recordings/one.wav", bucket="b") as path:
         assert path.is_file()
-        assert local_media(str(path)) == path  # the adapter would accept this
+        # resolve(): macOS temp dirs sit behind the /var -> /private/var symlink.
+        assert local_media(str(path)) == path.resolve()  # the adapter would accept this
         kept = path
     assert not kept.exists(), "a call recording must not be left in the temp dir"
 
