@@ -7,38 +7,33 @@ names the advisory, why this repository is not exposed, and what would remove th
 Re-read this file whenever a dependency moves. An exception that was true for one version is not
 automatically true for the next.
 
-## PYSEC-2026-3740 — `nltk` (file sandbox bypass)
+## PYSEC-2026-4372 … 4384 — `virtualenv` (13 advisories, development tooling only)
 
-- **Aliases:** CVE-2026-81726, GHSA-8mgp-746c-j5xp
-- **Present at:** `nltk` 3.10.3, pulled in transitively by `pipecat-ai` 1.10.0 (uc1/P5).
-- **Fixed in:** nothing. The advisory names no fix version, and none was published at the time
-  this exception was written.
+- **IDs:** PYSEC-2026-4372, -4373, -4374, -4375, -4376, -4377, -4378, -4379, -4380, -4381,
+  -4382, -4383, -4384.
+- **Present at:** `virtualenv` 21.14.5, pulled in only by `pre-commit` in the workspace's `dev`
+  dependency group (`uv tree --invert --package virtualenv`). It is not a dependency of any app or
+  of `indic-platform`, and it is not installed in any image.
+- **Fixed in:** 21.14.9 / 21.14.10 — which require `packaging>=26.3`, while every Langfuse 3.x
+  release (`indic-platform` pins `langfuse>=3,<4`) requires `packaging<26`. The lock cannot hold
+  both, so the fixed versions are unreachable without a Langfuse major upgrade.
 
-**What the advisory is.** Several model-artifact APIs treat caller-controlled model paths as
-ordinary filenames even when NLTK path security is enforced, so a path outside the intended root
-is accepted where the guarded helpers would reject it. The named components are
-`TransitionParser.train`, `TransitionParser.parse`, `AveragedPerceptron.save`,
-`AveragedPerceptron.load`, `PerceptronTagger.save_to_json` and `save_maxent_params` — all of them
-load or save a model artifact from a path the caller supplies.
+**What the advisories are.** Activation-script quoting (bash/xonsh prompt text becoming syntax),
+seed-wheel cache handling, `pyvenv.cfg` parsing, symlink and directory-permission handling when
+`virtualenv` creates or deletes an environment. Each needs an attacker who controls the arguments,
+the target path, the prompt text or the shared app-data cache of a `virtualenv` invocation.
 
-**Why this repository is not exposed.** The exposure requires calling one of those APIs with a
-path an attacker can influence.
+**Why this repository is not exposed.** `virtualenv` runs only when `pre-commit` builds a hook
+environment, on a developer machine or a CI runner, with paths and prompt text that `pre-commit`
+generates itself under the user's own cache directory. No service, worker or request path ever
+creates an environment, and nothing user-supplied reaches a `virtualenv` call.
 
-- No application or platform module imports `nltk`. Verified:
-  `grep -rn "import nltk\|from nltk" apps/ platform/` returns nothing.
-- The only consumer is `pipecat`, in exactly one place —
-  `pipecat/utils/string.py`, which lazily imports `nltk.tokenize.sent_tokenize` and the
-  `punkt_tab` data for sentence segmentation. It touches none of the affected components.
-- Nothing in this repository passes a path to NLTK at all, so there is no caller-controlled path
-  to escape with.
+**What would remove this exception.** Moving to Langfuse 4 (changes the span sink in
+`platform/obs/langfuse.py`, so it is its own piece of work), or a Langfuse 3.x release that allows
+`packaging>=26`. Then drop the ignores in all three places and let the lock float forward.
 
-**What would remove this exception.** An `nltk` release that fixes the advisory (then drop the
-ignore and let the lock float forward), or dropping `pipecat-ai`, which is the only reason `nltk`
-is in the tree.
+## Removed: PYSEC-2026-3740 — `nltk`
 
-**Unrelated concern found while reviewing this, recorded so it is not lost.**
-`pipecat/utils/string.py` calls `nltk.download("punkt_tab")` on first use if the data is absent —
-a network fetch at runtime, inside a voice turn, into whatever `NLTK_DATA` points at. For a
-deployment without egress that is a first-turn failure rather than a slow first turn, and for one
-with egress it is an unpinned download on a latency-critical path. The fix is to pre-install
-`punkt_tab` into the image and set `NLTK_DATA`. Tracked in `docs/build/BLOCKERS.md`.
+`pipecat-ai` 1.18 (moved from 1.10 to pick up `pillow` 13.0.0's fixes) segments sentences with
+`sentencex` and no longer depends on `nltk`, so the package and its advisory are out of the tree.
+The runtime `punkt_tab` download it carried went with it.
