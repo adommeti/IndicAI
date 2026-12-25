@@ -154,6 +154,9 @@ def test_guard_rules() -> None:
     assert "ticket_grounding" in guard_errors(state)
     state["decision"].reply_text = "దయచేసి సమస్య వివరించండి."
     assert "reply_language" in guard_errors(state)
+    # The act node rewrites a ticket's reply, so its language cannot veto the ticket.
+    state["decision"] = Decision(action="file_ticket", reply_text="దయచేసి సమస్య వివరించండి.")
+    assert "reply_language" not in guard_errors(state)
     state["decision"] = Decision(action="answer", reply_text="Please restart the printer.")
     assert "unsupported_answer" in guard_errors(state)
 
@@ -320,7 +323,13 @@ async def test_grounding_retry_uses_only_employee_evidence_and_clears_approval()
     bad = good.model_copy(update={"description": "The laptop screen broke yesterday."})
     decisions = AsyncMock(
         side_effect=[
-            Decision(action="file_ticket", reply_text="తెలుగులో వివరాలు చెప్పండి", ticket=good),
+            # Grounded but rejected for its over-long title, which forces the retry. (A
+            # wrong-language reply no longer does: the act node replaces a ticket's reply.)
+            Decision(
+                action="file_ticket",
+                reply_text="A human will review this.",
+                ticket=good.model_copy(update={"title": "Laptop screen issue " * 5}),
+            ),
             Decision(action="file_ticket", reply_text="A human will review this.", ticket=bad),
         ]
     )

@@ -214,7 +214,10 @@ async def find_filed(
     of them is this turn's ticket.
     """
     response = await _get(
-        http, "/api/v1/tickets/search", params={"query": key, "limit": 50, "expand": "true"}
+        http,
+        "/api/v1/tickets/search",
+        attempts=attempts,
+        params={"query": key, "limit": 50, "expand": "true"},
     )
     for ticket in _tickets(response.json()):
         if str(ticket.get(SOURCE_FIELD, "")) == key and ticket.get("number"):

@@ -30,12 +30,14 @@ from helpdesk_agent.retriever import Retriever
 
 
 async def run_turn(state: TurnState, *, existing: bool = False) -> TurnState:
-    engine = create_async_engine(os.environ["DATABASE_URL"])
-    embedder = TEIEmbedder(settings.tei_url, settings.sparse_url)
-    client = AsyncQdrantClient(url=settings.qdrant_url)
+    # Checked before anything is opened: raising after the engine and clients exist
+    # but before the `try` below would leak all three on every rejected turn.
     sink = default_sink()
     if not isinstance(sink, LangfuseSink):
         raise RuntimeError("A Langfuse sink is required for chat turns")
+    engine = create_async_engine(os.environ["DATABASE_URL"])
+    embedder = TEIEmbedder(settings.tei_url, settings.sparse_url)
+    client = AsyncQdrantClient(url=settings.qdrant_url)
     try:
         # Every adapter call made INSIDE this block -- the retrieval embeddings and the
         # Claude turn -- is charged to this session's counter. Saaras and Bulbul are NOT

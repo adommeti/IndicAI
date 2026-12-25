@@ -12,6 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 
+from indic_platform.adapters.budget import BudgetExceeded
 from indic_platform.adapters.runtime import CircuitOpen, status_code
 from indic_platform.adapters.vectorstore import Chunk
 from langgraph.graph import END, START, StateGraph
@@ -196,7 +197,11 @@ def guard_errors(
             != "en"
         ):
             errors.append("ticket_english")
-    if not language_matches(decision.reply_text, state["language"], state["utterance"]):
+    # A ticket's reply is always replaced by the act node's own wording, so the model's
+    # throwaway reply_text must not be able to veto an otherwise grounded ticket.
+    if decision.action != "file_ticket" and not language_matches(
+        decision.reply_text, state["language"], state["utterance"]
+    ):
         errors.append("reply_language")
     return errors
 
@@ -387,7 +392,7 @@ class Agent:
             except Exception as exc:
                 code = status_code(exc)
                 if not (
-                    isinstance(exc, (TimeoutError, CircuitOpen))
+                    isinstance(exc, (TimeoutError, CircuitOpen, BudgetExceeded))
                     or code == 429
                     or (isinstance(code, int) and 500 <= code <= 599)
                 ):

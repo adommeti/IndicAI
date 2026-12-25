@@ -801,3 +801,13 @@ async def test_a_lost_race_does_not_promise_an_email_nobody_owes() -> None:
     assert not issubclass(ticketing.TicketingUnavailable, ticketing.TicketingRaced)
     # And the act node must let it through rather than absorbing it.
     assert ticketing.TicketingRaced not in ticketing.RETRY_ON
+
+
+async def test_a_single_attempt_lookup_searches_once(zammad: FakeZammad) -> None:
+    """`file_once` passes `attempts=1` so its own loop is the only retry; the lookup
+    used to drop the argument and multiply every search by three."""
+    zammad.search_status = 503
+    async with zammad.client() as http:
+        with pytest.raises(ticketing.TicketingUnavailable):
+            await ticketing.find_filed(http, "key", attempts=1)
+    assert len(zammad.searches) == 1

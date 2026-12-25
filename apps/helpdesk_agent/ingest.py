@@ -136,6 +136,8 @@ def chunk_article(
             )
             if end == len(offsets):
                 break
+            if end - overlap <= start:
+                raise ValueError("Chunk window cannot advance past its overlap")
             start = end - overlap
     if not chunks:
         raise ValueError(f"Article has no body: {article.id}")

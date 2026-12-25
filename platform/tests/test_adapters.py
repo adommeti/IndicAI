@@ -405,3 +405,18 @@ async def test_sarvam_transliterate_redacts_before_sending() -> None:
         )
         await adapter.transliterate("person@example.com", source="hi-IN")
     assert seen[0]["input"] == "[EMAIL]"
+
+
+async def test_a_failing_sink_does_not_replace_the_vendor_result() -> None:
+    class BrokenSink:
+        def emit(self, record: dict[str, object]) -> None:
+            raise ConnectionError("telemetry backend down")
+
+    runtime = AdapterRuntime("sarvam", "tts", sink=BrokenSink(), retry_base=0)
+
+    async def operation() -> str:
+        return "paid-for result"
+
+    assert await runtime.call(operation, model="bulbul:v3", units={"characters": 4}) == (
+        "paid-for result"
+    )

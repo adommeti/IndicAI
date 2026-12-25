@@ -10,6 +10,8 @@ from indic_platform.config.settings import anthropic_api_key
 from indic_platform.security.harden import validate_or_reject, wrap_untrusted
 from indic_platform.security.redact import redact
 
+MAX_TOKENS = 1024
+
 
 class Claude:
     def __init__(
@@ -52,7 +54,7 @@ class Claude:
         schema: type[T],
         model: str,
         cache_system: bool = True,
-        max_tokens: int = 1024,
+        max_tokens: int = MAX_TOKENS,
         timeout_s: float | None = None,
     ) -> T:
         """`max_tokens` caps the response, so a caller whose schema is a LIST must
@@ -77,6 +79,7 @@ class Claude:
         version = hashlib.sha256(clean_system.encode()).hexdigest()[:16]
         units: dict[str, float] = {}
         budget = self.timeout(model) if timeout_s is None else timeout_s
+        content = self.wrap(self.redact(user))
 
         async def generate() -> Any:
             result = await self.client.with_options(max_retries=0).messages.parse(
@@ -85,7 +88,7 @@ class Claude:
                 system=[
                     {"type": "text", "text": clean_system, "cache_control": {"type": "ephemeral"}}
                 ],
-                messages=[{"role": "user", "content": self.wrap(self.redact(user))}],
+                messages=[{"role": "user", "content": content}],
                 output_format=schema,
                 # Sonnet 5 rejects legacy sampling controls (SDK MIGRATION.md).
                 # Keep zero on older models; do not claim determinism for Sonnet 5.
@@ -106,7 +109,19 @@ class Claude:
             return result
 
         result = await self.runtime.call(
-            generate, model=model, units=units, timeout=budget, prompt_version=version
+            generate,
+            model=model,
+            units=units,
+            timeout=budget,
+            prompt_version=version,
+            # Token counts only exist after the response, so hold an estimate against the
+            # spend caps up front: one token per input character (an over-estimate for
+            # most text) plus the full output allowance of THIS call, not the default.
+            # Settled to the real usage.
+            reserve_units={
+                "input_tokens": float(len(clean_system) + len(content)),
+                "output_tokens": float(max_tokens),
+            },
         )
         if result.stop_reason != "end_turn" or result.parsed_output is None:
             # Name the reason. "refused" and "truncated" need different fixes, and
@@ -140,7 +155,7 @@ class Claude:
         async def generate() -> AsyncIterator[str]:
             async with self.client.with_options(max_retries=0).messages.stream(
                 model=model,
-                max_tokens=1024,
+                max_tokens=MAX_TOKENS,
                 system=[
                     {"type": "text", "text": clean_system, "cache_control": {"type": "ephemeral"}}
                 ],

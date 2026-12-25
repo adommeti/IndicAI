@@ -496,3 +496,17 @@ async def test_one_module_three_languages_produces_checksummed_artifacts() -> No
         assert translate_rows == [], "re-production wrote no translation rows"
     finally:
         await engine.dispose()
+
+
+def test_reviewer_text_with_a_blank_line_stays_inside_its_cue() -> None:
+    """A blank line ends a block in both formats; reviewer text containing one used to
+    spill into a stray block with no timecode in the SRT the dubbing job reads."""
+    cues = [Cue(1, 0, 4000, "first line\n\nsecond line"), Cue(2, 4500, 9000, "next")]
+    assert parse_srt_timings(to_srt(cues)) == [(0, 4000), (4500, 9000)]
+    validate_vtt(to_vtt(cues, language="hi-IN"))
+    assert "first line\nsecond line" in to_srt(cues)
+
+
+def test_timing_fit_on_no_cues_reports_no_rate_rather_than_dividing_by_zero() -> None:
+    result = timing_fit([], [])
+    assert result["timing_fit_rate"] is None

@@ -582,9 +582,12 @@ async def add_retrieval(
             metrics[f"retrieval_{mode}_latency_{label}_s"] = percentile(
                 [r["latency_s"] for r in results], quantile
             )  # type: ignore[index]
-    report.unmeasured = [key for key in report.unmeasured if key != "hit_at_3"]
-    report.quality_gates["hit_at_3"] = hit_at_3.holds(metrics["hit_at_3"])
-    report.thresholds["hit_at_3"] = hit_at_3.describe(metrics["hit_at_3"])
+    # Only measured when the selected mode had an item expecting an article; otherwise
+    # hit_at_3 stays in `unmeasured` rather than being dropped from it and then missed.
+    if "hit_at_3" in metrics:
+        report.unmeasured = [key for key in report.unmeasured if key != "hit_at_3"]
+        report.quality_gates["hit_at_3"] = hit_at_3.holds(metrics["hit_at_3"])
+        report.thresholds["hit_at_3"] = hit_at_3.describe(metrics["hit_at_3"])
     report.stage = (
         f"P2 live hybrid retrieval; selected translation={selected}; clarify decision baseline"
     )
