@@ -10,6 +10,7 @@ import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from indic_platform.adapters.budget import BudgetExceeded
 from indic_platform.adapters.runtime import CircuitOpen, status_code
 from indic_platform.security.redact import redact
 from pydantic import BaseModel
@@ -144,7 +145,7 @@ class TicketGrounder:
         except Exception as exc:
             code = status_code(exc)
             if (
-                isinstance(exc, (TimeoutError, CircuitOpen))
+                isinstance(exc, (TimeoutError, CircuitOpen, BudgetExceeded))
                 or code == 429
                 or (isinstance(code, int) and 500 <= code <= 599)
             ):

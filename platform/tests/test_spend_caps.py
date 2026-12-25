@@ -354,3 +354,26 @@ async def test_the_redis_ledger_shares_one_cap_and_expires_on_schedule() -> None
         await client.delete(key)
     finally:
         await client.aclose()
+
+
+async def test_a_call_billed_on_returned_units_is_still_held_to_the_cap() -> None:
+    """Claude's token counts only exist after the response, so its `units` are empty
+    when the call is reserved. Without `reserve_units` every such call projected 0 INR,
+    and a zero reservation is never refused -- the cap was never enforced for Claude."""
+    book = ledger(session_cap_inr=1.0)
+    runtime = AdapterRuntime("anthropic", "llm", sink=MemorySink(), ledger=book, session_id="s-c")
+    ran = 0
+
+    async def operation() -> str:
+        nonlocal ran
+        ran += 1
+        return "ok"
+
+    with pytest.raises(BudgetExceeded):
+        await runtime.call(
+            operation,
+            model="claude-sonnet-5",
+            units={},
+            reserve_units={"input_tokens": 2000.0, "output_tokens": 1024.0},
+        )
+    assert ran == 0

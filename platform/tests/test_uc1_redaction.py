@@ -669,6 +669,11 @@ def test_redaction_gaps_are_asserted_not_wished_away() -> None:
     # Not newly aggressive: these were already masked before the pattern was widened,
     # so nothing is caught now that a differently-spaced copy was not caught before.
     assert redact("order 1234567890") == "order [PHONE]"
+    # A 16-digit card used to lose only its first twelve digits to the national-id rule
+    # ("[NATIONAL_ID] 1111") and passed untouched when written without spaces.
+    assert redact("card 4111 1111 1111 1111 ok") == "card [CARD] ok"
+    assert redact("4111-1111-1111-1111") == "[CARD]"
+    assert redact("4111111111111111") == "[CARD]"
     assert redact("ticket 4521") == "ticket 4521", "short reference numbers are untouched"
     assert redact(EMPLOYEE_ID) == EMPLOYEE_ID, "internal identifiers are not patterns"
     assert redact(EMPLOYEE_NAME) == EMPLOYEE_NAME, "names are not redacted; nothing claims they are"

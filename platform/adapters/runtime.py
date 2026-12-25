@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import random
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -114,20 +115,29 @@ class AdapterRuntime:
         elapsed = time.monotonic() - started
         CALLS.labels(self.vendor, self.capability, status).inc()
         LATENCY.labels(self.vendor, self.capability).observe(elapsed)
-        (self.sink or default_sink()).emit(
-            {
-                "vendor": self.vendor,
-                "capability": self.capability,
-                "model": model,
-                "prompt_version": prompt_version,
-                "latency_ms": elapsed * 1000,
-                "units": dict(units),
-                "cost_inr": inr,
-                "cost_usd": usd,
-                "status": status,
-                "attempts": attempts,
-            }
-        )
+        record = {
+            "vendor": self.vendor,
+            "capability": self.capability,
+            "model": model,
+            "prompt_version": prompt_version,
+            "latency_ms": elapsed * 1000,
+            "units": dict(units),
+            "cost_inr": inr,
+            "cost_usd": usd,
+            "status": status,
+            "attempts": attempts,
+        }
+        # record() runs in the caller's `finally`: a sink that raises here would replace
+        # a vendor result that has already been paid for (or the vendor's own error).
+        try:
+            (self.sink or default_sink()).emit(record)
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "adapter span not emitted for %s.%s (%s)",
+                self.vendor,
+                self.capability,
+                type(exc).__name__,
+            )
         return inr, usd
 
     async def call(
@@ -138,12 +148,20 @@ class AdapterRuntime:
         units: dict[str, float] | None = None,
         timeout: float | None = None,  # noqa: ASYNC109 - wrapper enforces asyncio.timeout
         prompt_version: str | None = None,
+        reserve_units: dict[str, float] | None = None,
     ) -> T:
         cost(model, {})  # Validate pricing before incurring spend.
-        # Units are given up front here, so the cost is projected exactly and the call is
-        # refused before the operation runs if it would cross a cap.
-        projected, _ = cost(model, units or {})
-        reservation = await self.reserve(projected, estimated=False)
+        # Units given up front project the cost exactly, and the call is refused before
+        # the operation runs if it would cross a cap. A caller whose `units` are only
+        # filled in by the response (an LLM billed on returned token counts) passes
+        # `reserve_units`, an estimate to hold until `settle` reconciles it: without one
+        # the projection is zero, and a zero reservation is never refused by any cap.
+        if reserve_units is not None:
+            projected, _ = cost(model, reserve_units)
+            reservation = await self.reserve(projected, estimated=True)
+        else:
+            projected, _ = cost(model, units or {})
+            reservation = await self.reserve(projected, estimated=False)
         started, attempts, status = time.monotonic(), 0, "error"
         billed: dict[str, float] = {}
         admitted = False

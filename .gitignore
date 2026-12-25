@@ -1,5 +1,11 @@
+# Credentials: never committed. `.env.example` holds names and defaults only.
 .env
-.env.stack
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
 .venv
 .venv/
 __pycache__/

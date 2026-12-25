@@ -71,10 +71,16 @@ def to_vtt(cues: list[Cue], *, language: str) -> str:
         lines += [
             str(cue.seg_id),
             f"{stamp(cue.start_ms)} --> {stamp(cue.end_ms)}",
-            cue.text.strip(),
+            _cue_text(cue.text),
             "",
         ]
     return "\n".join(lines)
+
+
+def _cue_text(text: str) -> str:
+    """Cue payload with blank lines removed: a blank line ends the block in SRT and VTT,
+    so reviewer text containing one would spill into a stray block with no timecode."""
+    return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
 def to_srt(cues: list[Cue]) -> str:
@@ -88,7 +94,7 @@ def to_srt(cues: list[Cue]) -> str:
     for index, cue in enumerate(_ordered(cues), start=1):
         blocks.append(
             f"{index}\n{stamp(cue.start_ms, sep=',')} --> {stamp(cue.end_ms, sep=',')}\n"
-            f"{cue.text.strip()}\n"
+            f"{_cue_text(cue.text)}\n"
         )
     return "\n".join(blocks)
 
@@ -135,6 +141,8 @@ def timing_fit(
             "produced_segments": len(produced),
             "error": "cue count differs; the dub did not preserve segment boundaries",
         }
+    if not ordered:
+        return {"timing_fit_rate": None, "segments": 0, "error": "no cues to compare"}
     ratios: list[float] = []
     worst: dict[str, Any] | None = None
     fits = 0

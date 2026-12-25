@@ -4,6 +4,10 @@ import re
 
 _PATTERNS = [
     (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[EMAIL]"),
+    # 13-19 digit runs (payment cards) go first: the 12-digit rule below would otherwise
+    # consume the first twelve and leave the last group in the clear
+    # ("4111 1111 1111 1111" -> "[NATIONAL_ID] 1111"), and an unspaced card matched nothing.
+    (re.compile(r"(?<!\w)(?:\d[ -]?){12,18}\d(?!\w)"), "[CARD]"),
     (re.compile(r"(?<!\w)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\w)"), "[NATIONAL_ID]"),
     (
         re.compile(
