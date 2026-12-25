@@ -1,0 +1,31 @@
+{
+  "samples": [
+    {
+      "language": "hi-IN",
+      "speaker": "shreya",
+      "model": "bulbul:v3",
+      "codec": "mp3",
+      "chars": 400,
+      "bytes": 481920
+    },
+    {
+      "language": "te-IN",
+      "speaker": "shreya",
+      "model": "bulbul:v3",
+      "codec": "mp3",
+      "chars": 372,
+      "bytes": 483072
+    },
+    {
+      "language": "ta-IN",
+      "speaker": "shreya",
+      "model": "bulbul:v3",
+      "codec": "mp3",
+      "chars": 450,
+      "bytes": 514560
+    }
+  ],
+  "chars_sent": 1222,
+  "estimated_cost_inr": 3.67,
+  "note": "The rendered MP3 files are not included in this copy; sizes and character counts describe the original renders."
+}
