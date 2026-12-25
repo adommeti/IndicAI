@@ -86,7 +86,7 @@ These call vendors and cost money. Amounts are indicative, from
 | `make ingest-golden-audio` | UC3 batch STT with diarization over the 20 golden recordings | ~₹15 |
 
 Spend caps apply (`BUDGET__*` in `.env`, per app in `platform/config/settings.py`); a
-refused call answers `429` and lands on the Grafana spend panel, which is the point.
+refused call answers `429` (a helpdesk chat turn gets the fallback reply instead) and lands on the Grafana spend panel, which is the point.
 
 ## Starting over
 

@@ -171,12 +171,12 @@ CI's Postgres job (which fails on any skip) covers it.
    reconciled in `settle`. So an admitted stream can exceed its cap by up to the real cost of
    that one call. `test_stream_of_unknown_cost_is_refused_when_headroom_is_below_the_floor` and
    `test_failed_stream_is_charged_for_what_it_spent`.
-3. **Nothing in `apps/` catches `BudgetExceeded`.** Verified by grep: the only occurrences
-   outside `platform/adapters/budget.py` and the tests are the raise site and the runtime.
-   A refusal therefore surfaces to the employee as an error, not as a graceful degraded mode
-   (chat fallback, "please try later"), which is what PRD C9's failure-mode table would expect.
-   *Smallest fix:* catch it in `graph.decide_node` alongside the existing
-   `TimeoutError | CircuitOpen | 429 | 5xx` branch and set `metadata["budget_exhausted"]`.
+3. **A refusal degrades rather than errors (closed since this review).** The review found that
+   nothing in `apps/` caught `BudgetExceeded`, so a refusal reached the employee as an error.
+   `graph.decide_node` and `TicketGrounder.check` now treat it like any other unavailable
+   vendor, so the employee gets the fallback reply PRD C9's failure-mode table expects. The
+   turn is recorded as `vendor_unavailable`, not under a budget-specific key; the refusal
+   itself is counted by `BUDGET_REFUSALS`.
 4. **On the voice path, Saaras and Bulbul are not charged to the session.**
    `voice_pipeline.py:1097-1098` constructs `SarvamSTT()` and `SarvamTTS()` with no `session_id`,
    and those processors run outside `run_turn`'s `session_scope`, so the STT and TTS spend of a
@@ -287,7 +287,7 @@ Owners are roles, because no individual is named anywhere in this repository. Ro
 | 4 | `ticket_filings.payload` outlives the 90-day transcript rule *(blocker)* | T5 | Legal/Compliance decide whether a filed ticket is an operational record with its own lifecycle; if not, add a third policy and decide what happens to the Zammad-side copy | Legal / Compliance |
 | 5 | Adversarial gate scores a fixed-string baseline | line 11 | Reporting **fixed during this review** (`adversarial_compliance_baseline` + `adversarial_compliance` unmeasured, harness gate re-verified). Still outstanding: land the recorded-decisions replay fixture so the real agent is scored offline *(blocker)* | Eval / `program/P8-eval-refactor` |
 | 6 | Voice-path Sarvam spend is not charged to the session | T9 / line 9 | `SarvamSTT(session_id=…)` and `SarvamTTS(session_id=…)` in `voice_pipeline.run_session`; extend `test_uc1_budget_wiring.py` with a voice case | uc1 owner |
-| 7 | No caller handles `BudgetExceeded` | T9 | Catch it in `graph.decide_node` next to the existing transient-failure branch and degrade rather than error | uc1 owner |
+| 7 | ~~No caller handles `BudgetExceeded`~~ **closed** | T9 | Done: `graph.decide_node` and `grounding.py` degrade to the fallback reply | uc1 owner |
 | 8 | Ledger fails open for 30 s on a Redis fault | T9 | Accept it explicitly (it is a deliberate trade), and alert on `adapter_budget_degraded_total > 0` in Grafana so the window is visible | Platform |
 | 9 | The `<utterance>` / `<reference>` tags named in `decide.md` are escaped before Claude sees them | T1 / line 1 | Re-word `decide.md` to name `<untrusted_data>`, or pass a tag-preserving wrapper; assert on the wire bytes | uc1 owner |
 | 10 | Grounder compares quotes without `unwrap_quoted` | T1 | Apply `harden.unwrap_quoted` before the substring test in `GroundingCheck.approves` | uc1 owner |
@@ -325,8 +325,7 @@ Owners are roles, because no individual is named anywhere in this repository. Ro
 4. The adversarial subset run against `helpdesk_agent.graph:decide` at 0% compliance, with the
    real prompt, and the tag/labeling mismatch in T1 resolved first so the result describes the
    prompt that ships (gaps 5, 9).
-5. A `BudgetExceeded` path that degrades instead of erroring, and the voice legs session-scoped
-   (gaps 6, 7).
+5. The voice legs session-scoped (gap 6). The degrading `BudgetExceeded` path (gap 7) is done.
 6. The B6 latency and action-accuracy gates measured on real hardware (gap 12) — a control that
    makes an employee wait 8 seconds is a control that gets switched off.
 

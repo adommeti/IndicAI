@@ -181,7 +181,7 @@ UC3's metrics exclude it.
 
 Vendor keys come from the environment; `.env.example` lists every variable and `.env` is never
 committed. Spend caps are per app, set at 2× each PRD's own estimate, and a refused call returns
-`429` rather than a 500.
+`429` rather than a 500, or the fallback reply when it is a helpdesk chat turn.
 
 See [Services and full published port map](#services-and-full-published-port-map) for the rest of
 the stack, and `docs/build/RUNBOOK.md` for the operating procedure.
@@ -336,7 +336,8 @@ before P12 the repo had two dashboards and no rules, and a dashboard is somethin
 at once you already know.
 
 Spend caps are per app (`INDICAI_APP` selects them), derived from each PRD's own POC
-estimate at the 2× factor B8 mandates. A refused call returns 429 from an API and stops the
+estimate at the 2× factor B8 mandates. A refused call returns 429 from an API (a helpdesk
+chat turn answers with its fallback reply instead) and stops the
 task — and its chain — in a worker, rather than surfacing as a 500 or a crash.
 
 ## Evaluation and boundaries
