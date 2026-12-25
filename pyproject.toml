@@ -13,6 +13,13 @@ helpdesk-agent = { workspace = true }
 training-localizer = { workspace = true }
 comms-surveillance = { workspace = true }
 
+[tool.uv]
+# grpcio comes in only through qdrant-client. Keep it at or above the release that
+# drops the compromised eMudhra intermediates from its bundled CA store
+# (GHSA-2xm2-c8xx-p9vh, fixed in 1.84.1) and fixes the aio client-streaming
+# leak (GHSA-7jmm-cgrp-9cvh, fixed in 1.84.2), so a re-lock cannot regress it.
+constraint-dependencies = ["grpcio>=1.84.2"]
+
 [dependency-groups]
 dev = ["ruff", "mypy", "pytest", "pytest-asyncio", "pre-commit", "pip-audit", "detect-secrets", "types-PyYAML"]
 
