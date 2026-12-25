@@ -351,3 +351,7 @@ P0 provides hardening primitives, metadata-only traces and configurable controls
 not implement app SSO, retention, audit-chain governance, per-session/day spend caps, or
 cloud deployment. Those remain the relevant app/P7 work; this scaffold does not claim the
 full F4 security checklist is complete.
+
+## License
+
+Copyright 2026 Anantha Dommeti. Licensed under the [Apache License, Version 2.0](LICENSE).
